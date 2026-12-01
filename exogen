@@ -673,6 +673,9 @@ local targetShake = Vector3.new()
 --
 RunService.Heartbeat:Connect(function(dt)
     if (getgenv().SilentAim and mouselock_enabled) and camlock_target and camlock_target.Character and camlock_target.Character:FindFirstChild("HumanoidRootPart") then
+        -- FIX: pause camlock while RMB is held so roblox camera and camlock don't fight each other
+        if uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
+        --
         local cam = Workspace.CurrentCamera
         local part = camlock_target.Character.HumanoidRootPart
         local predictedPos = part.Position + (part.Velocity * getCamlockPrediction())
@@ -880,6 +883,33 @@ SilentAimToggle:AddKeyPicker('SilentAimKeyPicker', {
     Callback = function(Value)
         if typeof(Value) == "EnumItem" then
             silentaimkeybind = Value
+        end
+    end
+})
+
+local MouselockToggle = aimbot_section:AddToggle('mouselock_config', {
+    Text = 'mouse lock',
+    Default = false,
+    Callback = function(Value)
+        mouselock_enabled = Value
+        -- clear camlock target when disabled
+        if not Value then
+            camlock_target = nil
+            if IllusionCloneTarget then
+                IllusionCloneTarget:Destroy()
+                IllusionCloneTarget = nil
+            end
+        end
+    end
+})
+
+MouselockToggle:AddKeyPicker('MouselockKeyPicker', {
+    Default = 'X',
+    Mode = 'Toggle',
+    Text = 'mouse lock',
+    Callback = function(Value)
+        if typeof(Value) == "EnumItem" then
+            camlock_keybind = Value
         end
     end
 })

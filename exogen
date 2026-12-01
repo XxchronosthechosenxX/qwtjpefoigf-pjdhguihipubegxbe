@@ -350,6 +350,25 @@ local silentaimkeybind = Enum.KeyCode.Z
 local show_predicted_position = false
 local dot_target = false
 local last_clone_target = nil
+local wall_check_enabled = false  -- skip locking on targets behind walls
+
+-- raycast from camera toward a target part, returns true if LOS is clear
+local function hasLineOfSight(targetPart)
+    local cam = Workspace.CurrentCamera
+    local origin = cam.CFrame.Position
+    local direction = (targetPart.Position - origin)
+    local dist = direction.Magnitude
+    --
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local exclude = {}
+    if Player.Character then table.insert(exclude, Player.Character) end
+    if targetPart.Parent then table.insert(exclude, targetPart.Parent) end
+    params.FilterDescendantsInstances = exclude
+    --
+    local result = Workspace:Raycast(origin, direction.Unit * dist, params)
+    return result == nil
+end
 --
 local PredictionMap = {
     [30] = 0.125,
@@ -435,6 +454,8 @@ uis.InputBegan:Connect(function(input, processed)
                     local part = plr.Character.HumanoidRootPart
                     local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
                     if onScreen then
+                        -- wall check on lock-on if enabled
+                        if wall_check_enabled and not hasLineOfSight(part) then continue end
                         local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
                         if dist < closestDist then
                             closestDist = dist
@@ -601,17 +622,7 @@ end
 --
 --
 RunService.Heartbeat:Connect(function()
-    if bullet_tp then
-        local target = LockedTarget or camlock_target
-        if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
-            local part = target.Character.HumanoidRootPart
-            local predictedPos = part.Position + (part.Velocity * getPrediction())
-            local screenPos, onScreen = Camera:WorldToViewportPoint(predictedPos)
-            if onScreen then
-                mousemoveabs(screenPos.X, screenPos.Y)
-            end
-        end
-    end
+    -- manipulate bullets only does grip teleport on activate, mouse movement is mouselock's job only
     --
     -- mouselock: move cursor to LockedTarget only — respects silent aim lock/unlock
     if mouselock_enabled and LockedTarget and LockedTarget.Character
@@ -632,6 +643,14 @@ RunService.Heartbeat:Connect(function()
 
         local new_target = getClosestTargetToMouse()
 
+        -- wall check: skip target if occluded
+        if new_target and wall_check_enabled then
+            local hrp = new_target.Character and new_target.Character:FindFirstChild("HumanoidRootPart")
+            if hrp and not hasLineOfSight(hrp) then
+                new_target = nil
+            end
+        end
+
         if new_target ~= LockedTarget then
             LockedTarget = new_target
 
@@ -640,6 +659,7 @@ RunService.Heartbeat:Connect(function()
             end
         end
     end
+    --
     --
     if (getgenv().SilentAim or getgenv().SilentAim1) and LockedTarget and LockedTarget.Character and LockedTarget.Character:FindFirstChild("HumanoidRootPart") then
         local part = LockedTarget.Character.HumanoidRootPart
@@ -899,6 +919,36 @@ aimbot_section3:AddToggle('dot_target_config', {
     Default = false,
     Callback = function(Value)
         dot_target = Value
+    end
+})
+
+-- triggerbot section
+triggerbot_section:AddToggle('triggerbot_enabled_config', {
+    Text = 'enabled',
+    Default = false,
+    Callback = function(Value)
+        triggerbot_enabled = Value
+    end
+})
+
+triggerbot_section:AddSlider('triggerbot_delay_config', {
+    Text = 'click delay (s)',
+    Default = 0.05,
+    Min = 0,
+    Max = 0.5,
+    Rounding = 2,
+    Compact = false,
+    Suffix = 's',
+    Callback = function(Value)
+        triggerbot_delay = Value
+    end
+})
+
+triggerbot_section:AddToggle('wall_check_config', {
+    Text = 'wall check (no lock behind walls)',
+    Default = false,
+    Callback = function(Value)
+        wall_check_enabled = Value
     end
 })
 

@@ -37,81 +37,81 @@ local Tabs = {
 
 local aimbot_section4 = Tabs.Main:AddRightGroupbox('silent aim')
 local aimbot_section3 = Tabs.Main:AddRightGroupbox('visuals')
-local aimbot_section = Tabs.Main:AddLeftGroupbox('target aim')
-local antiaim_section = Tabs.Antiaim:AddLeftGroupbox('walkable desync')
+local aimbot_section  = Tabs.Main:AddLeftGroupbox('target aim')
+local antiaim_section  = Tabs.Antiaim:AddLeftGroupbox('walkable desync')
 local antiaim_section2 = Tabs.Antiaim:AddRightGroupbox('fake position')
 local antiaim_section3 = Tabs.Antiaim:AddLeftGroupbox('cframe desync')
 local antiaim_section4 = Tabs.Antiaim:AddRightGroupbox('velocity desync')
-local LeftGroupBox = Tabs.Main:AddLeftGroupbox('misc')
+local LeftGroupBox     = Tabs.Main:AddLeftGroupbox('misc')
 
-local uis = game:GetService("UserInputService")
-local player = game.Players.LocalPlayer
-local character = player.Character or player.CharacterAdded:Wait()
--- FIX: timeout on WaitForChild so R6 games don't hang forever
-local torso = character:WaitForChild("UpperTorso", 3) or character:WaitForChild("Torso", 3)
-local Workspace = game:GetService("Workspace")
-local Players = game:GetService("Players")
-local Player = Players.LocalPlayer
+local uis        = game:GetService("UserInputService")
+local player     = game.Players.LocalPlayer
+local character  = player.Character or player.CharacterAdded:Wait()
+local torso      = character:WaitForChild("UpperTorso", 3) or character:WaitForChild("Torso", 3)
+local Workspace  = game:GetService("Workspace")
+local Players    = game:GetService("Players")
+local Player     = Players.LocalPlayer
 local LocalPlayer = Players.LocalPlayer
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
-local Sleeping = false
+
+local Sleeping        = false
 local walkable_desync = false
 local random_rotation = false
-local random_offsets = false
-local abuse_network = false
-local trick_velocity = false
--- FIX: ragebottarget was never defined — adding it here so heartbeat loops don't nil-index
-local ragebottarget = nil
+local random_offsets  = false
+local abuse_network   = false
+local trick_velocity  = false
+local ragebottarget   = nil
 
 desync = {
-    enabled = false,
+    enabled         = false,
     teleportPosition = CFrame.new(0, 5, 0),
-    rotationX = 0,
-    rotationY = 0,
-    rotationZ = 0,
-    spinSpeed = math.rad(180),
-    old_position = CFrame.new(0, 0, 0),
+    rotationX       = 0,
+    rotationY       = 0,
+    rotationZ       = 0,
+    spinSpeed       = math.rad(180),
+    old_position    = CFrame.new(0, 0, 0),
 }
---
-local rotationSpeed = 1.5
+
+local rotationSpeed       = 1.5
 local cframe_desync_range = 15
---
-local clone = nil
+
+local clone     = nil
 local cloneRoot = nil
 local visualizerloadedtracks = {}
---
+
 desync_setback = Instance.new("Part")
-desync_setback.Name = "Desync Setback"
-desync_setback.Parent = workspace
-desync_setback.Size = Vector3.new(2, 2, 1)
-desync_setback.CanCollide = false
-desync_setback.Anchored = true
+desync_setback.Name        = "Desync Setback"
+desync_setback.Parent      = workspace
+desync_setback.Size        = Vector3.new(2, 2, 1)
+desync_setback.CanCollide  = false
+desync_setback.Anchored    = true
 desync_setback.Transparency = 1
---
+
+-- ── cframe desync heartbeat ──────────────────────────────────────────────────
 RunService.Heartbeat:Connect(function(dt)
     if not random_offsets then return end
-    --
+
     local Character = Player.Character or Player.CharacterAdded:Wait()
-    local RootPart = Character:FindFirstChild("HumanoidRootPart")
+    local RootPart  = Character:FindFirstChild("HumanoidRootPart")
     if not RootPart then return end
-    --
+
     desync.old_position = RootPart.CFrame
-    --
-    local randX = math.random(0,360)
-    local randY = math.random(0,360)
-    local randZ = math.random(0,360)
-    --
-    desync.rotationX = desync.rotationX + randX * dt * rotationSpeed
-    desync.rotationY = desync.rotationY + randY * dt * rotationSpeed
-    desync.rotationZ = desync.rotationZ + randZ * dt * rotationSpeed
-    --
+
+    local randX = math.random(0, 360)
+    local randY = math.random(0, 360)
+    local randZ = math.random(0, 360)
+
+    desync.rotationX += randX * dt * rotationSpeed
+    desync.rotationY += randY * dt * rotationSpeed
+    desync.rotationZ += randZ * dt * rotationSpeed
+
     local offset = Vector3.new(
         math.random(-cframe_desync_range, cframe_desync_range),
         math.random(-cframe_desync_range, cframe_desync_range),
         math.random(-cframe_desync_range, cframe_desync_range)
     )
-    --
+
     local rotationCFrame = CFrame.new()
     if random_rotation then
         rotationCFrame = CFrame.Angles(
@@ -120,7 +120,7 @@ RunService.Heartbeat:Connect(function(dt)
             math.rad(desync.rotationZ)
         )
     end
-    --
+
     RootPart.CFrame = RootPart.CFrame:ToWorldSpace(CFrame.new(offset) * rotationCFrame)
     if clone and cloneRoot then
         cloneRoot.CFrame = RootPart.CFrame:ToWorldSpace(CFrame.new(offset) * rotationCFrame)
@@ -140,22 +140,24 @@ old = hookmetamethod(game, "__index", function(self, key)
     end
     return old(self, key)
 end)
---
+
+-- ── network sleep (walkable desync) ─────────────────────────────────────────
 RunService.PostSimulation:Connect(function()
     if not (walkable_desync and abuse_network) then return end
-    --
+
     local character = Player.Character
     if not character then return end
-    --
+
     local root = character:FindFirstChild("HumanoidRootPart")
     if not root then return end
-    --
+
     Sleeping = not Sleeping
     sethiddenproperty(Player.Character.HumanoidRootPart, "NetworkIsSleeping", Sleeping)
 end)
---
+
+-- ── antiaim UI ───────────────────────────────────────────────────────────────
 antiaim_section:AddToggle('walkable_desync_config', {
-    Text = 'enabled',
+    Text    = 'enabled',
     Default = false,
     Callback = function(Value)
         walkable_desync = Value
@@ -163,15 +165,14 @@ antiaim_section:AddToggle('walkable_desync_config', {
 })
 
 antiaim_section:AddDropdown('walkable_desync_settings_config', {
-    Values = {"abuse network", "physics sender rate", "trick velocity"},
+    Values  = {"abuse network", "physics sender rate", "trick velocity"},
     Default = 0,
-    Multi = true,
-    Text = 'settings',
-
+    Multi   = true,
+    Text    = 'settings',
     Callback = function(val)
         abuse_network = val["abuse network"] ~= nil
 
-        physics_sender_rate = val["physics sender rate"] ~= nil
+        local physics_sender_rate = val["physics sender rate"] ~= nil
         if physics_sender_rate then
             setfflag("S2PhysicsSenderRate", "0")
             setfpscap(9999)
@@ -183,16 +184,12 @@ antiaim_section:AddDropdown('walkable_desync_settings_config', {
         trick_velocity = val["trick velocity"] ~= nil
     end
 })
---
-local fake_position = false
-local fps_based = false
-local Sleeping = false
 
 antiaim_section2:AddToggle('fake_position_config', {
-    Text = 'enabled',
+    Text    = 'enabled',
     Default = false,
     Callback = function(val)
-        fake_position = val
+        local fake_position = val
 
         if fake_position and fps_based then
             setfflag("S2PhysicsSenderRate", "0")
@@ -216,16 +213,17 @@ antiaim_section2:AddToggle('fake_position_config', {
     end
 })
 
+local fps_based = false
 antiaim_section2:AddToggle('fps_based_config', {
-    Text = 'fps based',
+    Text    = 'fps based',
     Default = false,
     Callback = function(val)
         fps_based = val
     end
 })
---
+
 antiaim_section3:AddToggle('antiaim_section3_enabled', {
-    Text = 'enabled',
+    Text    = 'enabled',
     Default = false,
     Callback = function(val)
         desync.enabled = val
@@ -238,7 +236,7 @@ antiaim_section3:AddToggle('antiaim_section3_enabled', {
 })
 
 antiaim_section3:AddToggle('random_rotation_config', {
-    Text = 'random rotation',
+    Text    = 'random rotation',
     Default = false,
     Callback = function(val)
         random_rotation = val
@@ -246,74 +244,73 @@ antiaim_section3:AddToggle('random_rotation_config', {
 })
 
 antiaim_section3:AddSlider('cframe_desync_range_config', {
-    Text = 'cframe desync range',
+    Text    = 'cframe desync range',
     Default = cframe_desync_range,
-    Min = 0,
-    Max = 100,
+    Min     = 0,
+    Max     = 100,
     Rounding = 1,
-    Compact = false,
-    Suffix = "",
+    Compact  = false,
+    Suffix   = "",
     Callback = function(val)
         cframe_desync_range = val
     end
 })
---
+
 antiaim_section4:AddToggle('velocity_desync_config', {
-    Text = 'enabled',
+    Text    = 'enabled',
     Default = false,
     Callback = function(val)
         velocity_desync = val
     end
 })
 
-local flyenabled = false
+-- ── fly ──────────────────────────────────────────────────────────────────────
+local flyenabled       = false
 local flyenabledkeybind = false
-local flyspeed = 60
---
+local flyspeed         = 60
+
 RunService.Heartbeat:Connect(function(dt)
     if not flyenabled then return end
-    --
+
     local char = Player.Character
     if not char then return end
-    --
+
     local root = char:FindFirstChild("HumanoidRootPart")
     if not root then return end
-    --
+
     root.Velocity = Vector3.zero
-    --
-    local cam = Workspace.CurrentCamera
+
+    local cam     = Workspace.CurrentCamera
     local forward = cam.CFrame.LookVector
-    local right = cam.CFrame.RightVector
-    --
-    local move = Vector3.zero
-    --
+    local right   = cam.CFrame.RightVector
+    local move    = Vector3.zero
+
     if uis:IsKeyDown(Enum.KeyCode.W) and not uis:GetFocusedTextBox() then move += forward end
     if uis:IsKeyDown(Enum.KeyCode.S) and not uis:GetFocusedTextBox() then move -= forward end
-    if uis:IsKeyDown(Enum.KeyCode.A) and not uis:GetFocusedTextBox() then move -= right end
-    if uis:IsKeyDown(Enum.KeyCode.D) and not uis:GetFocusedTextBox() then move += right end
-    --
-    if uis:IsKeyDown(Enum.KeyCode.Space) and not uis:GetFocusedTextBox() then move += Vector3.yAxis end
+    if uis:IsKeyDown(Enum.KeyCode.A) and not uis:GetFocusedTextBox() then move -= right  end
+    if uis:IsKeyDown(Enum.KeyCode.D) and not uis:GetFocusedTextBox() then move += right  end
+    if uis:IsKeyDown(Enum.KeyCode.Space)     and not uis:GetFocusedTextBox() then move += Vector3.yAxis end
     if uis:IsKeyDown(Enum.KeyCode.LeftShift) and not uis:GetFocusedTextBox() then move -= Vector3.yAxis end
-    --
+
     if move.Magnitude > 0 then
         move = move.Unit * flyspeed
         root.CFrame = root.CFrame + move * dt
     end
 end)
---
+
 local FlyToggle = LeftGroupBox:AddToggle('fly_enabled_config', {
-    Text = 'fly',
+    Text    = 'fly',
     Default = false,
     Callback = function(Value)
-        flyenabled = Value
+        flyenabled       = Value
         flyenabledkeybind = flyenabled
     end
 })
 
 FlyToggle:AddKeyPicker('FlyKeyPicker', {
     Default = 'F',
-    Mode = 'Toggle',
-    Text = 'Fly',
+    Mode    = 'Toggle',
+    Text    = 'Fly',
     Callback = function(Value)
         if not flyenabledkeybind then return end
         flyenabled = Value
@@ -321,79 +318,78 @@ FlyToggle:AddKeyPicker('FlyKeyPicker', {
 })
 
 LeftGroupBox:AddSlider('fly_speed_config', {
-    Text = 'fly speed',
-    Default = 10,
-    Min = 0,
-    Max = 1000,
+    Text     = 'fly speed',
+    Default  = 10,
+    Min      = 0,
+    Max      = 1000,
     Rounding = 5,
-    Compact = false,
-    Suffix = '%',
+    Compact  = false,
+    Suffix   = '%',
     Callback = function(Value)
         flyspeed = Value
     end
 })
---
-getgenv().SilentAim = false
-getgenv().SilentAim1 = false
+
+-- ── silent aim globals ───────────────────────────────────────────────────────
+getgenv().SilentAim         = false
+getgenv().SilentAim1        = false
 getgenv().SilentAimFOVEnabled = false
-getgenv().SilentAimFOV = 100
-getgenv().PredictionX = 0.1334
-getgenv().PredictionY = 0.1334
+getgenv().SilentAimFOV      = 100
+getgenv().PredictionX       = 0.1334
+getgenv().PredictionY       = 0.1334
 getgenv().CamlockPredictionX = 0.1334
 getgenv().CamlockPredictionY = 0.1334
-getgenv().AutoPrediction = false
-getgenv().CriticalParts = {"HumanoidRootPart"}
-local bullet_tp = false
-local view_target = false
-local auto_fire = false
-local silentaimkeybind = Enum.KeyCode.Z
-local show_predicted_position = false
-local dot_target = false
-local last_clone_target = nil
-local wall_check_enabled = false  -- skip locking on targets behind walls
+getgenv().AutoPrediction    = false
+getgenv().CriticalParts     = {"HumanoidRootPart"}
 
--- raycast from camera toward a target part, returns true if LOS is clear
+local bullet_tp              = false
+local view_target            = false
+local auto_fire              = false
+local silentaimkeybind       = Enum.KeyCode.Z
+local show_predicted_position = false
+local dot_target             = false
+local last_clone_target      = nil
+local wall_check_enabled     = false
+
 local function hasLineOfSight(targetPart)
-    local cam = Workspace.CurrentCamera
+    local cam    = Workspace.CurrentCamera
     local origin = cam.CFrame.Position
-    local direction = (targetPart.Position - origin)
-    local dist = direction.Magnitude
-    --
+    local direction = targetPart.Position - origin
+    local dist   = direction.Magnitude
+
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     local exclude = {}
     if Player.Character then table.insert(exclude, Player.Character) end
     if targetPart.Parent then table.insert(exclude, targetPart.Parent) end
     params.FilterDescendantsInstances = exclude
-    --
+
     local result = Workspace:Raycast(origin, direction.Unit * dist, params)
     return result == nil
 end
---
+
 local PredictionMap = {
-    [30] = 0.125,
-    [40] = 0.1334,
-    [50] = 0.13336,
-    [60] = 0.13654,
-    [70] = 0.1457,
-    [80] = 0.15,
-    [90] = 0.155,
+    [30]  = 0.125,
+    [40]  = 0.1334,
+    [50]  = 0.13336,
+    [60]  = 0.13654,
+    [70]  = 0.1457,
+    [80]  = 0.15,
+    [90]  = 0.155,
     [100] = 0.16,
 }
---
+
 function getPing()
     return math.floor(Player:GetNetworkPing() * 1000)
 end
---
+
 function getPrediction()
-    -- FIX: when AutoPrediction is off and manual values are 0, return true zero vector
     if getgenv().AutoPrediction then
         local ping = getPing()
         local closest, best = math.huge, 0.14
         for k, v in pairs(PredictionMap) do
-            local diff = math.abs(ping - k)
-            if diff < closest then
-                closest = diff
+            if math.abs(ping - k) < closest then
+                closest = math.abs(ping - k)
                 best = v
             end
         end
@@ -404,16 +400,14 @@ function getPrediction()
         return Vector3.new(px, py, px)
     end
 end
---
+
 function getCamlockPrediction()
-    -- FIX: always return a Vector3 so part.Velocity * getCamlockPrediction() is consistent
     if getgenv().AutoPrediction then
         local ping = getPing()
         local closest, best = math.huge, 0.14
         for k, v in pairs(PredictionMap) do
-            local diff = math.abs(ping - k)
-            if diff < closest then
-                closest = diff
+            if math.abs(ping - k) < closest then
+                closest = math.abs(ping - k)
                 best = v
             end
         end
@@ -424,17 +418,18 @@ function getCamlockPrediction()
         return Vector3.new(cx, cy, cx)
     end
 end
---
-local Camera = Workspace.CurrentCamera
-local LockedTarget = nil
-local LockEnabled = false
+
+local Camera          = Workspace.CurrentCamera
+local LockedTarget    = nil
+local LockEnabled     = false
 local IllusionCloneTarget = nil
---
+local camlock_target  = nil
+
 uis.InputBegan:Connect(function(input, processed)
     if not getgenv().SilentAim or processed or uis:GetFocusedTextBox() then return end
     if input.KeyCode == silentaimkeybind then
         if LockEnabled then
-            LockEnabled = false
+            LockEnabled  = false
             LockedTarget = nil
             if IllusionCloneTarget then
                 IllusionCloneTarget:Destroy()
@@ -445,79 +440,78 @@ uis.InputBegan:Connect(function(input, processed)
             end
         else
             LockEnabled = true
-            local mousePos = Vector2.new(uis:GetMouseLocation().X, uis:GetMouseLocation().Y)
+            local mousePos    = Vector2.new(uis:GetMouseLocation().X, uis:GetMouseLocation().Y)
             local closestDist = math.huge
             local closestTarget = nil
-            --
+
             for _, plr in pairs(Players:GetPlayers()) do
                 if plr ~= Player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
                     local part = plr.Character.HumanoidRootPart
                     local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
                     if onScreen then
-                        -- wall check on lock-on if enabled
                         if wall_check_enabled and not hasLineOfSight(part) then continue end
                         local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
                         if dist < closestDist then
-                            closestDist = dist
+                            closestDist   = dist
                             closestTarget = plr
                         end
                     end
                 end
             end
-            --
+
             LockedTarget = closestTarget
-            --
+
             if view_target and closestTarget then
                 Workspace.CurrentCamera.CameraSubject = closestTarget.Character.Humanoid
             end
-            --
+
             if show_predicted_position and LockedTarget and LockedTarget.Character then
                 local targetChar = LockedTarget.Character
                 targetChar.Archivable = true
-                local clone = targetChar:Clone()
+                local cloneChar = targetChar:Clone()
                 targetChar.Archivable = false
-                clone.Name = ""
-                clone.Parent = Workspace
-                --
-                for _, part in pairs(clone:GetDescendants()) do
+                cloneChar.Name   = ""
+                cloneChar.Parent = Workspace
+
+                for _, part in pairs(cloneChar:GetDescendants()) do
                     if part:IsA("BasePart") then
-                        part.Material = Enum.Material.ForceField
-                        part.Color = Color3.fromRGB(170, 85, 235)
+                        part.Material   = Enum.Material.ForceField
+                        part.Color      = Color3.fromRGB(170, 85, 235)
                         part.CanCollide = false
-                        part.Anchored = false
+                        part.Anchored   = false
                     end
                 end
-                --
-                local cloneHum = clone:FindFirstChildOfClass("Humanoid")
+
+                local cloneHum = cloneChar:FindFirstChildOfClass("Humanoid")
                 if cloneHum then
-                    cloneHum.DisplayName = ""
+                    cloneHum.DisplayName      = ""
                     cloneHum.NameDisplayDistance = 0
                     cloneHum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
                 end
-                --
-                IllusionCloneTarget = clone
+
+                IllusionCloneTarget = cloneChar
             end
         end
     end
 end)
---
+
 local dot = Drawing.new("Circle")
-dot.Radius = 4
-dot.Filled = true
-dot.Color = Color3.fromRGB(255, 255, 255)
+dot.Radius  = 4
+dot.Filled  = true
+dot.Color   = Color3.fromRGB(255, 255, 255)
 dot.Visible = false
---
+
 local FovCircle = Drawing.new("Circle")
-FovCircle.Radius = getgenv().SilentAimFOV
-FovCircle.Filled = false
-FovCircle.Color = Color3.fromRGB(255, 255, 255)
+FovCircle.Radius    = getgenv().SilentAimFOV
+FovCircle.Filled    = false
+FovCircle.Color     = Color3.fromRGB(255, 255, 255)
 FovCircle.Thickness = 2
-FovCircle.Visible = false
---
+FovCircle.Visible   = false
+
 local mouselock_enabled = false
---
+
 function getClosestTargetToMouse()
-    local mousePos = uis:GetMouseLocation()
+    local mousePos    = uis:GetMouseLocation()
     local closestDist = math.huge
     local closestPlayer = nil
 
@@ -532,12 +526,12 @@ function getClosestTargetToMouse()
                     local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
                     if getgenv().SilentAimFOVEnabled then
                         if dist <= getgenv().SilentAimFOV and dist < closestDist then
-                            closestDist = dist
+                            closestDist   = dist
                             closestPlayer = plr
                         end
                     else
                         if dist < closestDist then
-                            closestDist = dist
+                            closestDist   = dist
                             closestPlayer = plr
                         end
                     end
@@ -547,84 +541,78 @@ function getClosestTargetToMouse()
     end
     return closestPlayer
 end
---
+
 function createCloneForTarget(plr)
     if IllusionCloneTarget then
         IllusionCloneTarget:Destroy()
         IllusionCloneTarget = nil
     end
-
     if not plr or not plr.Character then return end
 
     local targetChar = plr.Character
     targetChar.Archivable = true
-    local clone = targetChar:Clone()
+    local cloneChar = targetChar:Clone()
     targetChar.Archivable = false
+    cloneChar.Name   = ""
+    cloneChar.Parent = Workspace
 
-    clone.Name = ""
-    clone.Parent = Workspace
-
-    for _, part in pairs(clone:GetDescendants()) do
+    for _, part in pairs(cloneChar:GetDescendants()) do
         if part:IsA("BasePart") then
-            part.Material = Enum.Material.ForceField
-            part.Color = Color3.fromRGB(170, 85, 235)
+            part.Material   = Enum.Material.ForceField
+            part.Color      = Color3.fromRGB(170, 85, 235)
             part.CanCollide = false
-            part.Anchored = false
+            part.Anchored   = false
         end
     end
 
-    local hum = clone:FindFirstChildOfClass("Humanoid")
+    local hum = cloneChar:FindFirstChildOfClass("Humanoid")
     if hum then
-        hum.DisplayName = ""
+        hum.DisplayName      = ""
         hum.NameDisplayDistance = 0
         hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
     end
 
-    IllusionCloneTarget = clone
+    IllusionCloneTarget = cloneChar
 end
---
+
 local loadedTracks = {}
---
+
 function updateCloneAnimations()
     if not IllusionCloneTarget then return end
-    if (LockedTarget and LockedTarget.Character) or (camlock_target and camlock_target.Character) then
-        local target = LockedTarget or camlock_target
+    local target = LockedTarget or camlock_target
+    if not (target and target.Character) then return end
 
-        local originalHum = target.Character:FindFirstChildOfClass("Humanoid")
-        local cloneHum = IllusionCloneTarget:FindFirstChildOfClass("Humanoid")
-        if not originalHum or not cloneHum then return end
-        --
-        local playingTracks = {}
-        for _, track in pairs(originalHum:GetPlayingAnimationTracks()) do
-            playingTracks[track.Animation] = track
-        end
-        --
-        for anim, track in pairs(loadedTracks) do
-            if not playingTracks[anim] then
-                track:Stop()
-                loadedTracks[anim] = nil
-            end
-        end
-        --
-        for anim, track in pairs(playingTracks) do
-            local cloneTrack = loadedTracks[anim]
-            if not cloneTrack then
-                cloneTrack = cloneHum:LoadAnimation(anim)
-                cloneTrack.Priority = Enum.AnimationPriority.Action
-                cloneTrack:Play()
-                cloneTrack:AdjustSpeed(0)
-                loadedTracks[anim] = cloneTrack
-            end
-            loadedTracks[anim].TimePosition = track.TimePosition
+    local originalHum = target.Character:FindFirstChildOfClass("Humanoid")
+    local cloneHum    = IllusionCloneTarget:FindFirstChildOfClass("Humanoid")
+    if not originalHum or not cloneHum then return end
+
+    local playingTracks = {}
+    for _, track in pairs(originalHum:GetPlayingAnimationTracks()) do
+        playingTracks[track.Animation] = track
+    end
+
+    for anim, track in pairs(loadedTracks) do
+        if not playingTracks[anim] then
+            track:Stop()
+            loadedTracks[anim] = nil
         end
     end
+
+    for anim, track in pairs(playingTracks) do
+        local cloneTrack = loadedTracks[anim]
+        if not cloneTrack then
+            cloneTrack = cloneHum:LoadAnimation(anim)
+            cloneTrack.Priority = Enum.AnimationPriority.Action
+            cloneTrack:Play()
+            cloneTrack:AdjustSpeed(0)
+            loadedTracks[anim] = cloneTrack
+        end
+        loadedTracks[anim].TimePosition = track.TimePosition
+    end
 end
---
---
+
+-- ── main heartbeat (mouselock + silent aim targeting) ────────────────────────
 RunService.Heartbeat:Connect(function()
-    -- manipulate bullets only does grip teleport on activate, mouse movement is mouselock's job only
-    --
-    -- mouselock: move cursor to LockedTarget only — respects silent aim lock/unlock
     if mouselock_enabled and LockedTarget and LockedTarget.Character
         and not uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
         local hrp = LockedTarget.Character:FindFirstChild("HumanoidRootPart")
@@ -636,14 +624,13 @@ RunService.Heartbeat:Connect(function()
             end
         end
     end
-    --
+
     if getgenv().SilentAim1 then
-        local mousePos = uis:GetMouseLocation()
+        local mousePos   = uis:GetMouseLocation()
         FovCircle.Position = mousePos
 
         local new_target = getClosestTargetToMouse()
 
-        -- wall check: skip target if occluded
         if new_target and wall_check_enabled then
             local hrp = new_target.Character and new_target.Character:FindFirstChild("HumanoidRootPart")
             if hrp and not hasLineOfSight(hrp) then
@@ -653,31 +640,29 @@ RunService.Heartbeat:Connect(function()
 
         if new_target ~= LockedTarget then
             LockedTarget = new_target
-
             if show_predicted_position then
                 createCloneForTarget(LockedTarget)
             end
         end
     end
-    --
-    --
-    if (getgenv().SilentAim or getgenv().SilentAim1) and LockedTarget and LockedTarget.Character and LockedTarget.Character:FindFirstChild("HumanoidRootPart") then
+
+    if (getgenv().SilentAim or getgenv().SilentAim1)
+        and LockedTarget and LockedTarget.Character
+        and LockedTarget.Character:FindFirstChild("HumanoidRootPart") then
+
         local part = LockedTarget.Character.HumanoidRootPart
         local predictedPos = part.Position + (part.Velocity * getPrediction())
         local screenPos, onScreen = Camera:WorldToViewportPoint(predictedPos)
-        --
+
         if show_predicted_position and IllusionCloneTarget and IllusionCloneTarget:FindFirstChild("HumanoidRootPart") then
             local cloneRoot = IllusionCloneTarget.HumanoidRootPart
             cloneRoot.CFrame = CFrame.new(predictedPos, predictedPos + LockedTarget.Character.HumanoidRootPart.CFrame.LookVector)
             updateCloneAnimations()
-            targetPart = cloneRoot
-        else
-            targetPart = part
         end
-        --
+
         if dot_target and onScreen then
             dot.Position = Vector2.new(screenPos.X, screenPos.Y)
-            dot.Visible = true
+            dot.Visible  = true
         else
             dot.Visible = false
         end
@@ -685,19 +670,19 @@ RunService.Heartbeat:Connect(function()
         dot.Visible = false
     end
 end)
---
+
+-- ── __index hook (bullet redirect) ──────────────────────────────────────────
 local mt = getrawmetatable(game)
 setreadonly(mt, false)
 local old_index = mt.__index
---
--- FIX: added proper parentheses so ragebottarget check is inside the outer condition
+
 mt.__index = function(self, index)
     if not checkcaller() and self:IsA("Mouse") then
         if index == "Hit" then
             if (getgenv().SilentAim or getgenv().SilentAim1) and
                ((LockedTarget and LockedTarget.Character) or (ragebottarget and ragebottarget.Character)) then
                 local target = ragebottarget or LockedTarget
-                local part = target.Character[getgenv().CriticalParts[1]]
+                local part   = target.Character[getgenv().CriticalParts[1]]
                 if part then
                     return part.CFrame + (part.Velocity * getPrediction())
                 end
@@ -706,86 +691,85 @@ mt.__index = function(self, index)
     end
     return old_index(self, index)
 end
---
-local client = Player
-local mouse = client:GetMouse()
+
+-- ── bullet teleport ──────────────────────────────────────────────────────────
+local client          = Player
+local mouse           = client:GetMouse()
 local gun_connections = {}
---
+
 function cframe_to_offset(origin, target)
     local actual_origin = origin * CFrame.new(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0)
     return actual_origin:ToObjectSpace(target):inverse()
 end
---
+
 function teleport_bullet(tool)
     if not getgenv().SilentAim or not bullet_tp then return end
     if not (LockedTarget and LockedTarget.Character and LockedTarget.Character:FindFirstChild("HumanoidRootPart")) then return end
-    --
+
     local root = LockedTarget.Character.HumanoidRootPart
     local hand = client.Character and client.Character:FindFirstChild("RightHand")
     if not hand then return end
-    --
+
     local original = tool.Grip
-    --
+
     local grip_connections = getconnections(tool:GetPropertyChangedSignal("Grip"))
-    for _, conn in ipairs(grip_connections) do
-        conn:Disable()
-    end
-    --
+    for _, conn in ipairs(grip_connections) do conn:Disable() end
+
     tool.Parent = client.Backpack
-    tool.Grip = cframe_to_offset(hand.CFrame, root.CFrame)
+    tool.Grip   = cframe_to_offset(hand.CFrame, root.CFrame)
     tool.Parent = client.Character
-    --
+
     RunService.RenderStepped:Wait()
-    --
+
     tool.Parent = client.Backpack
-    tool.Grip = original
+    tool.Grip   = original
     tool.Parent = client.Character
 end
---
+
 function handle_character(char)
     if gun_connections.childadded then
         gun_connections.childadded:Disconnect()
     end
-    --
+
     gun_connections.childadded = char.ChildAdded:Connect(function(tool)
         if tool:IsA("Tool") then
             if gun_connections.activate then
                 gun_connections.activate:Disconnect()
             end
-            --
+
             gun_connections.activate = tool.Activated:Connect(function()
                 if bullet_tp then
                     teleport_bullet(tool)
                 end
             end)
-            --
+
             for _, conn in ipairs(getconnections(tool:GetPropertyChangedSignal("Grip"))) do
                 conn:Disable()
             end
         end
     end)
 end
---
+
 handle_character(client.Character or client.CharacterAdded:Wait())
 client.CharacterAdded:Connect(handle_character)
---
+
+-- ── target aim UI ────────────────────────────────────────────────────────────
 local SilentAimToggle = aimbot_section:AddToggle('silentaim_config', {
-    Text = 'enabled',
+    Text    = 'enabled',
     Default = false,
     Callback = function(Value)
         getgenv().SilentAim = Value
         if not Value then
             LockedTarget = nil
-            LockEnabled = false
+            LockEnabled  = false
         end
     end
 })
 
--- FIX: typo was "val" instead of "Value" in the keypicker callback
 SilentAimToggle:AddKeyPicker('SilentAimKeyPicker', {
     Default = 'Z',
-    Mode = 'Toggle',
-    Text = 'silent aim',
+    Mode    = 'Toggle',
+    Text    = 'silent aim',
     Callback = function(Value)
         if typeof(Value) == "EnumItem" then
             silentaimkeybind = Value
@@ -794,7 +778,7 @@ SilentAimToggle:AddKeyPicker('SilentAimKeyPicker', {
 })
 
 aimbot_section:AddToggle('mouselock_config', {
-    Text = 'mouse lock',
+    Text    = 'mouse lock',
     Default = false,
     Callback = function(Value)
         mouselock_enabled = Value
@@ -802,7 +786,7 @@ aimbot_section:AddToggle('mouselock_config', {
 })
 
 aimbot_section:AddToggle('manipulate_bullets_config', {
-    Text = 'manipulate bullets',
+    Text    = 'manipulate bullets',
     Default = false,
     Callback = function(Value)
         bullet_tp = Value
@@ -810,7 +794,7 @@ aimbot_section:AddToggle('manipulate_bullets_config', {
 })
 
 aimbot_section:AddToggle('auto_fire_config', {
-    Text = 'auto fire',
+    Text    = 'auto fire',
     Default = false,
     Callback = function(Value)
         auto_fire = Value
@@ -818,7 +802,7 @@ aimbot_section:AddToggle('auto_fire_config', {
 })
 
 aimbot_section:AddToggle('view_target_config', {
-    Text = 'view target',
+    Text    = 'view target',
     Default = false,
     Callback = function(Value)
         view_target = Value
@@ -826,7 +810,7 @@ aimbot_section:AddToggle('view_target_config', {
 })
 
 aimbot_section:AddToggle('auto_prediction_config', {
-    Text = 'auto prediction',
+    Text    = 'auto prediction',
     Default = false,
     Callback = function(Value)
         getgenv().AutoPrediction = Value
@@ -834,43 +818,42 @@ aimbot_section:AddToggle('auto_prediction_config', {
 })
 
 aimbot_section:AddInput('prediction_x_config', {
-    Text = 'prediction x',
-    Default = '0.1334',
-    Numeric = true,
-    Finished = true,
+    Text        = 'prediction x',
+    Default     = '0.1334',
+    Numeric     = true,
+    Finished    = true,
     Placeholder = 'Enter X value',
-    Callback = function(Value)
+    Callback    = function(Value)
         local num = tonumber(Value)
         getgenv().PredictionX = num
-
-        game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = "Prediction X",
-            Text = "Prediction X set to: " .. tostring(num),
+        StarterGui:SetCore("SendNotification", {
+            Title    = "Prediction X",
+            Text     = "Prediction X set to: " .. tostring(num),
             Duration = 3
         })
     end
 })
 
 aimbot_section:AddInput('prediction_y_config', {
-    Text = 'prediction y',
-    Default = '0.1334',
-    Numeric = true,
-    Finished = true,
+    Text        = 'prediction y',
+    Default     = '0.1334',
+    Numeric     = true,
+    Finished    = true,
     Placeholder = 'Enter Y value',
-    Callback = function(Value)
+    Callback    = function(Value)
         local num = tonumber(Value)
         getgenv().PredictionY = num
-
-        game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = "Prediction Y",
-            Text = "Prediction Y set to: " .. tostring(num),
+        StarterGui:SetCore("SendNotification", {
+            Title    = "Prediction Y",
+            Text     = "Prediction Y set to: " .. tostring(num),
             Duration = 3
         })
     end
 })
 
+-- ── silent aim (fov-based) UI ────────────────────────────────────────────────
 aimbot_section4:AddToggle('silentaim1_config', {
-    Text = 'enabled',
+    Text    = 'enabled',
     Default = false,
     Callback = function(Value)
         getgenv().SilentAim1 = Value
@@ -881,7 +864,7 @@ aimbot_section4:AddToggle('silentaim1_config', {
 })
 
 aimbot_section4:AddToggle('fov_enabled_config', {
-    Text = 'show fov',
+    Text    = 'show fov',
     Default = false,
     Callback = function(Value)
         getgenv().SilentAimFOVEnabled = Value
@@ -892,12 +875,12 @@ aimbot_section4:AddToggle('fov_enabled_config', {
 })
 
 aimbot_section4:AddSlider('fov_radius_config', {
-    Text = 'fov radius',
-    Default = 100,
-    Min = 0,
-    Max = 500,
+    Text     = 'fov radius',
+    Default  = 100,
+    Min      = 0,
+    Max      = 500,
     Rounding = 2,
-    Compact = false,
+    Compact  = false,
     Callback = function(Value)
         getgenv().SilentAimFOV = Value
         if FovCircle then
@@ -906,8 +889,9 @@ aimbot_section4:AddSlider('fov_radius_config', {
     end
 })
 
+-- ── visuals UI ───────────────────────────────────────────────────────────────
 aimbot_section3:AddToggle('show_predicted_position_config', {
-    Text = 'show predicted position',
+    Text    = 'show predicted position',
     Default = false,
     Callback = function(Value)
         show_predicted_position = Value
@@ -915,43 +899,22 @@ aimbot_section3:AddToggle('show_predicted_position_config', {
 })
 
 aimbot_section3:AddToggle('dot_target_config', {
-    Text = 'dot',
+    Text    = 'dot',
     Default = false,
     Callback = function(Value)
         dot_target = Value
     end
 })
 
--- triggerbot section
-triggerbot_section:AddToggle('triggerbot_enabled_config', {
-    Text = 'enabled',
-    Default = false,
-    Callback = function(Value)
-        triggerbot_enabled = Value
-    end
-})
-
-triggerbot_section:AddSlider('triggerbot_delay_config', {
-    Text = 'click delay (s)',
-    Default = 0.05,
-    Min = 0,
-    Max = 0.5,
-    Rounding = 2,
-    Compact = false,
-    Suffix = 's',
-    Callback = function(Value)
-        triggerbot_delay = Value
-    end
-})
-
-triggerbot_section:AddToggle('wall_check_config', {
-    Text = 'wall check (no lock behind walls)',
+aimbot_section3:AddToggle('wall_check_config', {
+    Text    = 'wall check (no lock behind walls)',
     Default = false,
     Callback = function(Value)
         wall_check_enabled = Value
     end
 })
 
+-- ── settings tab ─────────────────────────────────────────────────────────────
 Library.KeybindFrame.Visible = true
 
 Library:OnUnload(function()
@@ -961,7 +924,11 @@ end)
 local MenuGroup = Tabs['UI Settings']:AddLeftGroupbox('Menu')
 
 MenuGroup:AddButton('Unload', function() Library:Unload() end)
-MenuGroup:AddLabel('Menu bind'):AddKeyPicker('MenuKeybind', { Default = 'End', NoUI = true, Text = 'Menu keybind' })
+MenuGroup:AddLabel('Menu bind'):AddKeyPicker('MenuKeybind', {
+    Default = 'End',
+    NoUI    = true,
+    Text    = 'Menu keybind'
+})
 
 Library.ToggleKeybind = Options.MenuKeybind
 
@@ -969,12 +936,10 @@ ThemeManager:SetLibrary(Library)
 SaveManager:SetLibrary(Library)
 
 SaveManager:IgnoreThemeSettings()
-
 SaveManager:SetIgnoreIndexes({ 'MenuKeybind' })
 
 ThemeManager:SetFolder('larpware')
 SaveManager:SetFolder('larpware/specific-game')
 
 SaveManager:BuildConfigSection(Tabs['UI Settings'])
-
 ThemeManager:ApplyToTab(Tabs['UI Settings'])

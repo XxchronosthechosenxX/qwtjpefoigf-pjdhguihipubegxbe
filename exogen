@@ -493,39 +493,7 @@ FovCircle.Color = Color3.fromRGB(255, 255, 255)
 FovCircle.Thickness = 2
 FovCircle.Visible = false
 --
-local camlock_target = nil
 local mouselock_enabled = false
---
--- mouselock auto-tracks closest player every heartbeat, no keybind needed
-RunService.Heartbeat:Connect(function()
-    if not mouselock_enabled then
-        camlock_target = nil
-        return
-    end
-    --
-    local closestDist = math.huge
-    local closestPlayer = nil
-    local mousePos = uis:GetMouseLocation()
-    --
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= Player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
-            local hrp = plr.Character.HumanoidRootPart
-            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
-            if hum and hum.Health > 0 then
-                local screenPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
-                if onScreen then
-                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
-                    if dist < closestDist then
-                        closestDist = dist
-                        closestPlayer = plr
-                    end
-                end
-            end
-        end
-    end
-    --
-    camlock_target = closestPlayer
-end)
 --
 function getClosestTargetToMouse()
     local mousePos = uis:GetMouseLocation()
@@ -631,68 +599,6 @@ function updateCloneAnimations()
     end
 end
 --
-local camlock_smoothness_enabled = false
-local camlock_smoothness = 0.15
-local camlock_shake_enabled = false
-local camlock_shake_intensity = 0.2
-local currentShake = Vector3.new()
-local targetShake = Vector3.new()
---
-RunService.Heartbeat:Connect(function(dt)
-    if mouselock_enabled and camlock_target and camlock_target.Character and camlock_target.Character:FindFirstChild("HumanoidRootPart") then
-        -- pause camlock while RMB is held so roblox camera and camlock don't fight each other
-        if uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
-        --
-        local cam = Workspace.CurrentCamera
-        local part = camlock_target.Character.HumanoidRootPart
-        local predictedPos = part.Position + (part.Velocity * getCamlockPrediction())
-        --
-        local camPos = cam.CFrame.Position
-        local screenPos, onScreen = cam:WorldToViewportPoint(predictedPos)
-        --
-        if camlock_shake_enabled then
-            if (targetShake - currentShake).Magnitude < 0.01 then
-                targetShake = Vector3.new(
-                    (math.random() - 0.5) * 2 * camlock_shake_intensity,
-                    (math.random() - 0.5) * 2 * camlock_shake_intensity,
-                    (math.random() - 0.5) * 2 * camlock_shake_intensity
-                )
-            end
-            if camlock_smoothness_enabled then
-                currentShake = currentShake:Lerp(targetShake, 0.9)
-            else
-                currentShake = targetShake
-            end
-        else
-            currentShake = Vector3.new(0,0,0)
-        end
-        --
-        local targetCFrame = CFrame.new(camPos + currentShake, predictedPos)
-        --
-        if camlock_smoothness_enabled then
-            cam.CFrame = cam.CFrame:Lerp(targetCFrame, camlock_smoothness)
-        else
-            cam.CFrame = targetCFrame
-        end
-        --
-        if show_predicted_position and IllusionCloneTarget then
-            local cloneRoot = IllusionCloneTarget:FindFirstChild("HumanoidRootPart")
-            if cloneRoot then
-                cloneRoot.CFrame = CFrame.new(predictedPos, predictedPos + camlock_target.Character.HumanoidRootPart.CFrame.LookVector)
-                updateCloneAnimations()
-            end
-        end
-        --
-        if dot_target and onScreen then
-            dot.Position = Vector2.new(screenPos.X, screenPos.Y)
-            dot.Visible = true
-        else
-            dot.Visible = false
-        end
-    elseif not LockedTarget then
-        dot.Visible = false
-    end
-end)
 --
 RunService.Heartbeat:Connect(function()
     if bullet_tp then
@@ -700,6 +606,19 @@ RunService.Heartbeat:Connect(function()
         if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
             local part = target.Character.HumanoidRootPart
             local predictedPos = part.Position + (part.Velocity * getPrediction())
+            local screenPos, onScreen = Camera:WorldToViewportPoint(predictedPos)
+            if onScreen then
+                mousemoveabs(screenPos.X, screenPos.Y)
+            end
+        end
+    end
+    --
+    -- mouselock: move cursor to LockedTarget only — respects silent aim lock/unlock
+    if mouselock_enabled and LockedTarget and LockedTarget.Character
+        and not uis:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        local hrp = LockedTarget.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            local predictedPos = hrp.Position + (hrp.Velocity * getPrediction())
             local screenPos, onScreen = Camera:WorldToViewportPoint(predictedPos)
             if onScreen then
                 mousemoveabs(screenPos.X, screenPos.Y)
@@ -859,9 +778,6 @@ aimbot_section:AddToggle('mouselock_config', {
     Default = false,
     Callback = function(Value)
         mouselock_enabled = Value
-        if not Value then
-            camlock_target = nil
-        end
     end
 })
 

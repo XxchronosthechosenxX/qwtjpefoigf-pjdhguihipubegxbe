@@ -493,71 +493,38 @@ FovCircle.Color = Color3.fromRGB(255, 255, 255)
 FovCircle.Thickness = 2
 FovCircle.Visible = false
 --
-local camlock = false
-local camlock_enabled = false
 local camlock_target = nil
-local camlock_keybind = Enum.KeyCode.X
 local mouselock_enabled = false
 --
-uis.InputBegan:Connect(function(input, processed)
-    -- camlock keybind only active if target aim is enabled AND mouselock sub-toggle is on
-    if not (getgenv().SilentAim and mouselock_enabled) or processed or uis:GetFocusedTextBox() then return end
-    if input.KeyCode == camlock_keybind then
-        if camlock_target then
-            camlock_target = nil
-            if IllusionCloneTarget then
-                IllusionCloneTarget:Destroy()
-                IllusionCloneTarget = nil
-            end
-        else
-            local closestDist = math.huge
-            local closestPlayer = nil
-            local mousePos = uis:GetMouseLocation()
-            --
-            for _, plr in ipairs(Players:GetPlayers()) do
-                if plr ~= Player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
-                    local hrp = plr.Character.HumanoidRootPart
-                    local screenPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
-                    if onScreen then
-                        local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
-                        if dist < closestDist then
-                            closestDist = dist
-                            closestPlayer = plr
-                        end
+-- mouselock auto-tracks closest player every heartbeat, no keybind needed
+RunService.Heartbeat:Connect(function()
+    if not mouselock_enabled then
+        camlock_target = nil
+        return
+    end
+    --
+    local closestDist = math.huge
+    local closestPlayer = nil
+    local mousePos = uis:GetMouseLocation()
+    --
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local hrp = plr.Character.HumanoidRootPart
+            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health > 0 then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+                if onScreen then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                    if dist < closestDist then
+                        closestDist = dist
+                        closestPlayer = plr
                     end
                 end
-            end
-            --
-            camlock_target = closestPlayer
-            --
-            if show_predicted_position and camlock_target and camlock_target.Character then
-                local targetChar = camlock_target.Character
-                targetChar.Archivable = true
-                local clone = targetChar:Clone()
-                targetChar.Archivable = false
-                clone.Name = ""
-                clone.Parent = Workspace
-                --
-                for _, part in pairs(clone:GetDescendants()) do
-                    if part:IsA("BasePart") then
-                        part.Material = Enum.Material.ForceField
-                        part.Color = Color3.fromRGB(170, 85, 235)
-                        part.CanCollide = false
-                        part.Anchored = false
-                    end
-                end
-                --
-                local cloneHum = clone:FindFirstChildOfClass("Humanoid")
-                if cloneHum then
-                    cloneHum.DisplayName = ""
-                    cloneHum.NameDisplayDistance = 0
-                    cloneHum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-                end
-                --
-                IllusionCloneTarget = clone
             end
         end
     end
+    --
+    camlock_target = closestPlayer
 end)
 --
 function getClosestTargetToMouse()
